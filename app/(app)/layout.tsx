@@ -11,6 +11,7 @@ const navItems = [
   { href: "/log", label: "Log", icon: "📝" },
   { href: "/trends", label: "Trends", icon: "📈" },
   { href: "/entries", label: "Entries", icon: "📋" },
+  { href: "/state-of-the-union", label: "Weekly", icon: "💬" },
   { href: "/export", label: "Export", icon: "📤" },
   { href: "/settings", label: "Settings", icon: "⚙️" },
 ];
@@ -20,7 +21,9 @@ function SyncIndicator() {
   const setSyncStatus = useAppStore((s) => s.setSyncStatus);
   const retry = useCallback(async () => {
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) return;
     setSyncStatus("syncing");
     const next = await runSync(user.id);
@@ -72,7 +75,9 @@ export default function AppLayout({
         setSyncStatus("offline");
         return;
       }
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user || !mounted) return;
       setSyncStatus("syncing");
       const next = await runSync(user.id);
@@ -82,7 +87,9 @@ export default function AppLayout({
     const interval = setInterval(run, 60_000);
     const onFocus = () => run();
     window.addEventListener("focus", onFocus);
-    window.addEventListener("online", () => getSyncState().then(setSyncStatus));
+    window.addEventListener("online", () =>
+      getSyncState().then(setSyncStatus)
+    );
     return () => {
       mounted = false;
       clearInterval(interval);
@@ -107,25 +114,31 @@ export default function AppLayout({
   return (
     <div className="min-h-screen flex flex-col bg-background pb-20">
       <header className="sticky top-0 z-10 flex items-center justify-between px-4 py-2 border-b border-border/50 bg-background/95">
-        <h1 className="text-lg font-semibold text-foreground">Connection Lab</h1>
+        <h1 className="text-lg font-semibold text-foreground">
+          Connection Lab
+        </h1>
         <SyncIndicator />
       </header>
       <main className="flex-1 overflow-auto">{children}</main>
-      <nav className="fixed bottom-0 left-0 right-0 flex items-center justify-around py-2 px-2 border-t border-border bg-background safe-area-pb">
+      <nav className="fixed bottom-0 left-0 right-0 flex items-center justify-around py-1.5 px-1 border-t border-border bg-background safe-area-pb">
         {navItems.map(({ href, label, icon }) => {
-          const active = pathname === href || (href !== "/log" && pathname.startsWith(href));
+          const active =
+            pathname === href ||
+            (href !== "/log" && pathname.startsWith(href));
           return (
             <Link
               key={href}
               href={href}
-              className={`flex flex-col items-center gap-0.5 py-2 px-3 rounded-lg min-w-[64px] ${
+              className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-lg min-w-0 ${
                 active
                   ? "bg-foreground/10 text-foreground font-medium"
                   : "text-foreground/70 hover:text-foreground"
               }`}
             >
-              <span className="text-lg" aria-hidden>{icon}</span>
-              <span className="text-xs">{label}</span>
+              <span className="text-base" aria-hidden>
+                {icon}
+              </span>
+              <span className="text-[10px] leading-tight">{label}</span>
             </Link>
           );
         })}

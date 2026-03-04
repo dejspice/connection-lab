@@ -4,8 +4,19 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { useAppStore } from "@/lib/store";
+import { RITUAL_LABELS, DEFAULT_RITUALS } from "@/lib/types";
 
 const SALT = "connection-lab-v1";
+
+const MAGIC_SIX_DESCRIPTIONS: Record<string, string> = {
+  parting_checkin: "Before leaving, learn one thing happening in each other's day. (2 min)",
+  reunion_kiss: "Greet each other with a 6-second kiss and genuine interest. (daily)",
+  stress_conversation: "Discuss external stresses — listen, don't fix. (15–20 min)",
+  appreciation: "Share something you noticed and appreciated about each other. (5 min)",
+  physical_affection: "Intentional affection — holding hands, cuddling, etc. (5 min)",
+  weekly_date: "Dedicated time together doing something you both enjoy. (2 hrs)",
+  state_of_union: "Weekly check-in to discuss the relationship itself. (1 hr)",
+};
 
 function simpleHash(password: string): string {
   let h = 0;
@@ -48,6 +59,10 @@ export default function SettingsPage() {
     setRituals(rituals.filter((x) => x !== r));
   }
 
+  function resetRituals() {
+    setRituals([...DEFAULT_RITUALS]);
+  }
+
   function enablePasscode() {
     setPasscodeError(null);
     if (passcodeInput.length < 4) {
@@ -55,7 +70,7 @@ export default function SettingsPage() {
       return;
     }
     if (passcodeInput !== passcodeConfirm) {
-      setPasscodeError("Passcodes don’t match.");
+      setPasscodeError("Passcodes don't match.");
       return;
     }
     setPasscode(true, simpleHash(passcodeInput));
@@ -70,17 +85,52 @@ export default function SettingsPage() {
 
   return (
     <div className="p-4 max-w-lg mx-auto space-y-8">
-      <h2 className="text-lg font-semibold text-foreground">Rituals</h2>
-      <p className="text-sm text-foreground/70">
-        Add or remove ritual options shown on the Log screen.
-      </p>
+      {/* Rituals of Connection */}
+      <div>
+        <h2 className="text-lg font-semibold text-foreground">
+          Rituals of Connection
+        </h2>
+        <p className="text-sm text-foreground/70 mt-1">
+          Based on Gottman&apos;s &ldquo;Magic Six Hours&rdquo; — small daily
+          investments that build our shared climate.
+        </p>
+      </div>
+
+      <div className="space-y-2">
+        {rituals.map((r) => {
+          const label = RITUAL_LABELS[r] || r.replace(/_/g, " ");
+          const desc = MAGIC_SIX_DESCRIPTIONS[r];
+          return (
+            <div
+              key={r}
+              className="flex items-start gap-2 p-3 rounded-lg bg-foreground/5 border border-border"
+            >
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-foreground">{label}</p>
+                {desc && (
+                  <p className="text-xs text-foreground/60 mt-0.5">{desc}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => removeRitual(r)}
+                className="text-foreground/50 hover:text-red-600 text-lg leading-none shrink-0"
+                aria-label={`Remove ${label}`}
+              >
+                ×
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
       <div className="flex gap-2">
         <input
           type="text"
           value={ritualInput}
           onChange={(e) => setRitualInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && addRitual()}
-          placeholder="e.g. date_night"
+          placeholder="Add a custom ritual…"
           className="flex-1 px-4 py-3 rounded-lg border border-border bg-background text-foreground"
         />
         <button
@@ -91,32 +141,25 @@ export default function SettingsPage() {
           Add
         </button>
       </div>
-      <ul className="flex flex-wrap gap-2">
-        {rituals.map((r) => (
-          <li
-            key={r}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-foreground/10 text-foreground"
-          >
-            <span>{r.replace(/_/g, " ")}</span>
-            <button
-              type="button"
-              onClick={() => removeRitual(r)}
-              className="text-foreground/70 hover:text-red-600 ml-1"
-              aria-label={`Remove ${r}`}
-            >
-              ×
-            </button>
-          </li>
-        ))}
-      </ul>
 
+      <button
+        type="button"
+        onClick={resetRituals}
+        className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+      >
+        Reset to defaults
+      </button>
+
+      {/* App Lock */}
       <h2 className="text-lg font-semibold text-foreground pt-4">App lock</h2>
       <p className="text-sm text-foreground/70">
         Optional passcode to open the app (stored locally, casual privacy).
       </p>
       {passcodeEnabled ? (
         <div>
-          <p className="text-sm text-foreground/80 mb-2">Passcode is enabled.</p>
+          <p className="text-sm text-foreground/80 mb-2">
+            Passcode is enabled.
+          </p>
           <button
             type="button"
             onClick={disablePasscode}
@@ -142,7 +185,9 @@ export default function SettingsPage() {
             className="w-full px-4 py-3 rounded-lg border border-border bg-background text-foreground"
           />
           {passcodeError && (
-            <p className="text-sm text-red-600 dark:text-red-400">{passcodeError}</p>
+            <p className="text-sm text-red-600 dark:text-red-400">
+              {passcodeError}
+            </p>
           )}
           <button
             type="button"
