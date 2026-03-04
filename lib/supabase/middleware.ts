@@ -31,7 +31,7 @@ export async function updateSession(request: NextRequest) {
     request.nextUrl.pathname === "/login" || request.nextUrl.pathname === "/signup";
   const isLockRoute = request.nextUrl.pathname === "/lock";
   const isAppRoute =
-    ["/log", "/trends", "/entries", "/export", "/settings"].some((p) =>
+    ["/log", "/trends", "/entries", "/export", "/settings", "/state-of-the-union"].some((p) =>
       request.nextUrl.pathname.startsWith(p)
     ) || request.nextUrl.pathname === "/";
 

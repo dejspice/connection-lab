@@ -10,6 +10,7 @@ Mobile-first, offline-first PWA for logging connection, mood, and rituals. Data 
 - **PWA**: Installable, works offline (app shell + static assets cached)
 - **Export/Import**: JSON (full) and CSV; import merges by `entryDate`
 - **Optional app lock**: Local passcode (salted hash in localStorage)
+- **Relationship-science optimizations**: Evidence-based features from Gottman research (see changelog)
 
 ## Tech stack
 
@@ -33,12 +34,11 @@ Mobile-first, offline-first PWA for logging connection, mood, and rituals. Data 
 2. **Supabase project**
 
    - Create a project at [supabase.com](https://supabase.com).
-   - In the SQL Editor, run the following.
+   - In the SQL Editor, run the initial schema (see below), then the v2 migration.
 
-   **Table and RLS (paste into Supabase SQL editor):**
+   **Initial table and RLS (paste into Supabase SQL editor):**
 
    ```sql
-   -- Enable required extension for gen_random_uuid if needed
    create extension if not exists pgcrypto;
 
    create table if not exists public.entries (
@@ -92,6 +92,8 @@ Mobile-first, offline-first PWA for logging connection, mood, and rituals. Data 
    for each row execute function public.set_updated_at();
    ```
 
+   **v2 migration** (relationship-science fields): Run `supabase/migrations/002_relationship_science.sql` in the SQL Editor.
+
 3. **Environment variables**
 
    Create `.env.local`:
@@ -101,52 +103,109 @@ Mobile-first, offline-first PWA for logging connection, mood, and rituals. Data 
    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
    ```
 
-   Get these from Supabase: Project Settings → API (Project URL and anon/public key).
-
 4. **Run dev**
 
    ```bash
    npm run dev
    ```
 
-   Open [http://localhost:3000](http://localhost:3000). Sign up or log in, then use Log, Trends, Entries, Export, and Settings.
-
-## Deploy on Vercel
-
-1. Push the repo to GitHub.
-2. In Vercel, import the repository.
-3. Add environment variables:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-4. Deploy. The app will use the same Supabase project for auth and data.
-
-## Optional: Email confirmations
-
-In Supabase Dashboard → Authentication → Providers → Email, you can:
-
-- Enable "Confirm email" so users must click the confirmation link before signing in.
-- Adjust "Secure email change" and other auth settings as needed.
-
-## PWA icons
-
-Replace `public/icons/icon-192.png` and `public/icons/icon-512.png` with your own 192×192 and 512×512 PNG icons for a proper install experience. The manifest is at `public/manifest.json`.
-
 ## Routes
 
-- `/`, `/log` – Log entry (date, sliders, minutes, checkboxes, rituals, notes)
-- `/trends` – Filters (7/30/90 days), weekly averages, line charts, consistency metrics
-- `/entries` – List by week, search notes, tap to edit, delete (tombstone when offline)
-- `/export` – Export JSON/CSV, import JSON (merge by `entryDate`)
-- `/settings` – Rituals list, optional passcode lock, sign out
-- `/lock` – Unlock screen when passcode is enabled
-- `/login`, `/signup` – Auth (email/password + optional magic link)
+- `/log` – Daily log (sliders with rubrics, structured notes, bids, rituals, repair helper)
+- `/trends` – Moving-average trendlines, outcome dashboard, 30% improvement indicator
+- `/entries` – "Moments & trendline" list with T-I-R note format
+- `/state-of-the-union` – Weekly review (appreciations, wins, incident processing, needs)
+- `/export` – Export JSON/CSV (includes all fields + weekly reviews), import JSON
+- `/settings` – Rituals of Connection (Gottman Magic Six Hours), passcode lock, sign out
+- `/lock` – Unlock screen
+- `/login`, `/signup` – Auth
+
+## Weekly flow (State of the Union)
+
+1. Navigate to the **Weekly** tab each week.
+2. **Appreciations**: Write 5 things you noticed and valued.
+3. **What went right**: Auto-generated from your trendline data; edit as needed.
+4. **One incident to process**: Use Trigger → Impact → Request format. Not accusatory.
+5. **Need for next week**: An attachment-style request ("What can I do to help you feel loved?").
+6. Save. Previous reviews are viewable for reference.
+
+## How baselines work
+
+- The first 14 logged days are automatically stored as your **baseline period**.
+- The Trends page compares current 7-day averages against baseline values.
+- "Pass" criteria (any one): loneliness down ≥2, connection up ≥1.5, or phone-free ≥20 min on ≥4 days/week.
+- Baseline dates are stored in local settings and persist across sessions.
 
 ## Sync behavior
 
 - **Reads**: Always from local Dexie (fast, works offline).
-- **On app start / focus / every 60s**: If online and logged in, pull cloud entries for the user and merge into Dexie (last-write-wins by `updated_at`), then push pending local entries (upsert on `user_id`, `entry_date`).
-- **On save**: Entry is written to Dexie with `syncStatus: "pending"`; background sync pushes when online.
-- **Delete**: When online, delete from cloud and local; when offline, mark `deleted: true` and `syncStatus: "pending"` (tombstone), then delete on server when sync runs.
+- **On app start / focus / every 60s**: If online and logged in, pull cloud entries and weekly reviews for the user and merge into Dexie (last-write-wins by `updated_at`), then push pending local data.
+- **On save**: Data is written to Dexie with `syncStatus: "pending"`; background sync pushes when online.
+- **Delete**: When online, delete from cloud and local; when offline, mark `deleted: true` and `syncStatus: "pending"` (tombstone).
+
+## Migration from v1
+
+If you already have a Supabase project with the v1 schema:
+
+1. Run `supabase/migrations/002_relationship_science.sql` in the Supabase SQL Editor.
+2. The local IndexedDB auto-migrates via Dexie version upgrade (v1 → v2).
+3. Existing entries are fully backward-compatible — new fields default to empty/zero.
+4. Old ritual names (`phone_free_20`, `tea_talk`, etc.) still work; new Gottman defaults are added for new users.
+
+## Changelog
+
+### v0.2.0 — Relationship Science Optimizations
+
+**A) Slider Rubrics**
+- Info icon (?) next to each slider opens a bottom sheet with clinically-consistent descriptions for ranges 1–3, 4–6, 7–8, 9–10.
+- Loneliness is inverse (10 = highly lonely). Connection/Mood/Affection are direct.
+- Tooltip: "Log primary emotion rather than secondary."
+
+**B) Structured Notes (Trigger → Impact → Request)**
+- Three guided fields replace freeform notes: Trigger (facts), Impact (I felt…), Request (positive need).
+- Microcopy examples under each field.
+- Optional "Add more context" freeform field (500 chars).
+- Gentle nudge if "always/never" detected — no hard block.
+
+**C) Bids & Turning Toward**
+- "Partner initiated" / "You initiated" renamed to "Partner made a bid" / "I made a bid."
+- New fields: Bids I noticed (0–10), Turned toward % (segmented 0/25/50/75/100).
+- Helper panel explains turn toward / away / against.
+- Framed as your awareness, not judging partner.
+
+**D) Rituals of Connection + Weekly State of the Union**
+- Default rituals updated to Gottman "Magic Six Hours" categories.
+- Settings shows ritual descriptions and allows customization.
+- New `/state-of-the-union` route for weekly reviews: appreciations (5), auto-summarized wins, structured incident processing, attachment-style need for next week.
+- Weekly reviews stored locally (IndexedDB) and synced to Supabase.
+
+**E) Repair Helper**
+- When conflict is checked, a "Repair helper" button opens a guided checklist: Feelings, Realities, Triggers, Responsibility, Constructive plan.
+- Gentle nudge if repair is marked but <2 checklist steps completed.
+- Repair checklist stored per entry.
+
+**F) Trends Upgrades**
+- Default view: 7-day moving averages for Loneliness and Connection.
+- Toggle between 7d / 30d / 90d moving average smoothing.
+- Outcome dashboard: Loneliness/Connection 7d avg vs prior 7d, phone-free ≥20 %, bids turned toward ≥75 %, conflicts repaired %.
+- 30% improvement indicator vs baseline (first 14 days).
+- Copy uses "trendline" and "shared climate."
+
+**G) Microcopy & Framing**
+- Entries subtitle: "Moments & trendline."
+- Trends banner: "This is for clarity, not evidence."
+- "We/us" language throughout. No scorekeeping, no gamification.
+
+**H) Data & Sync**
+- New Entry fields: `noteTrigger`, `noteImpact`, `noteRequest`, `noteFreeform`, `bidsObserved`, `bidsTurnedTowardPct`, `repairChecklist`.
+- New `weekly_reviews` table (local + cloud).
+- Dexie schema v2 (auto-migrates). Supabase migration: `supabase/migrations/002_relationship_science.sql`.
+- Export/import includes all new fields and weekly reviews.
+
+**I) Backward Compatibility**
+- All new fields are optional with sensible defaults.
+- Older entries load and display correctly with empty defaults.
+- Charts handle missing data gracefully.
 
 ## License
 

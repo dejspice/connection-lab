@@ -14,6 +14,9 @@ interface AppState {
   setPasscode: (enabled: boolean, hash: string | null) => void;
   isUnlocked: boolean;
   setUnlocked: (u: boolean) => void;
+  baselineStart: string | null;
+  baselineEnd: string | null;
+  setBaseline: (start: string, end: string) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -29,6 +32,10 @@ export const useAppStore = create<AppState>()(
         set({ passcodeEnabled, passcodeHash }),
       isUnlocked: true,
       setUnlocked: (isUnlocked) => set({ isUnlocked }),
+      baselineStart: null,
+      baselineEnd: null,
+      setBaseline: (baselineStart, baselineEnd) =>
+        set({ baselineStart, baselineEnd }),
     }),
     { name: "connection-lab-settings" }
   )

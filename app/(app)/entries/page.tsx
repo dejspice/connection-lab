@@ -5,7 +5,9 @@ import { db } from "@/lib/db";
 import type { Entry } from "@/lib/types";
 import Link from "next/link";
 
-function groupByWeek(entries: Entry[]): { weekStart: string; entries: Entry[] }[] {
+function groupByWeek(
+  entries: Entry[]
+): { weekStart: string; entries: Entry[] }[] {
   const map = new Map<string, Entry[]>();
   for (const e of entries) {
     const d = new Date(e.entryDate);
@@ -21,6 +23,42 @@ function groupByWeek(entries: Entry[]): { weekStart: string; entries: Entry[] }[
       entries: entries.sort((a, b) => b.entryDate.localeCompare(a.entryDate)),
     }))
     .sort((a, b) => b.weekStart.localeCompare(a.weekStart));
+}
+
+function hasStructuredNotes(e: Entry): boolean {
+  return !!(e.noteTrigger || e.noteImpact || e.noteRequest);
+}
+
+function NotePreview({ entry }: { entry: Entry }) {
+  if (hasStructuredNotes(entry)) {
+    return (
+      <div className="text-sm text-foreground/70 mt-1 space-y-0.5">
+        {entry.noteTrigger && (
+          <p className="line-clamp-1">
+            <span className="text-foreground/50">T:</span> {entry.noteTrigger}
+          </p>
+        )}
+        {entry.noteImpact && (
+          <p className="line-clamp-1">
+            <span className="text-foreground/50">I:</span> {entry.noteImpact}
+          </p>
+        )}
+        {entry.noteRequest && (
+          <p className="line-clamp-1">
+            <span className="text-foreground/50">R:</span> {entry.noteRequest}
+          </p>
+        )}
+      </div>
+    );
+  }
+  if (entry.notes) {
+    return (
+      <p className="text-sm text-foreground/80 mt-1 line-clamp-2">
+        {entry.notes}
+      </p>
+    );
+  }
+  return null;
 }
 
 export default function EntriesPage() {
@@ -41,9 +79,16 @@ export default function EntriesPage() {
   }, [load]);
 
   const filtered = search.trim()
-    ? entries.filter((e) =>
-        e.notes.toLowerCase().includes(search.toLowerCase().trim())
-      )
+    ? entries.filter((e) => {
+        const q = search.toLowerCase().trim();
+        return (
+          e.notes.toLowerCase().includes(q) ||
+          (e.noteTrigger ?? "").toLowerCase().includes(q) ||
+          (e.noteImpact ?? "").toLowerCase().includes(q) ||
+          (e.noteRequest ?? "").toLowerCase().includes(q) ||
+          (e.noteFreeform ?? "").toLowerCase().includes(q)
+        );
+      })
     : entries;
   const groups = groupByWeek(filtered);
 
@@ -57,7 +102,10 @@ export default function EntriesPage() {
     if (online) {
       await db.entries.delete(id);
     } else {
-      await db.entries.update(id, { deleted: true, syncStatus: "pending" as const });
+      await db.entries.update(id, {
+        deleted: true,
+        syncStatus: "pending" as const,
+      });
     }
     load();
   }
@@ -65,7 +113,18 @@ export default function EntriesPage() {
   return (
     <div className="p-4 max-w-lg mx-auto space-y-4">
       <div>
-        <label htmlFor="search" className="sr-only">Search notes</label>
+        <h2 className="text-lg font-semibold text-foreground">
+          Moments &amp; trendline
+        </h2>
+        <p className="text-xs text-foreground/60 mt-0.5">
+          Each entry is a snapshot — look for patterns, not proof.
+        </p>
+      </div>
+
+      <div>
+        <label htmlFor="search" className="sr-only">
+          Search notes
+        </label>
         <input
           id="search"
           type="search"
@@ -90,21 +149,20 @@ export default function EntriesPage() {
                     className="block p-3 rounded-lg border border-border bg-foreground/5 hover:bg-foreground/10"
                   >
                     <div className="flex justify-between items-start">
-                      <div>
-                        <p className="font-medium text-foreground">{entry.entryDate}</p>
-                        <p className="text-sm text-foreground/70">
-                          C: {entry.connection} · L: {entry.loneliness} · M: {entry.mood}
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-foreground">
+                          {entry.entryDate}
                         </p>
-                        {entry.notes && (
-                          <p className="text-sm text-foreground/80 mt-1 line-clamp-2">
-                            {entry.notes}
-                          </p>
-                        )}
+                        <p className="text-sm text-foreground/70">
+                          C: {entry.connection} · L: {entry.loneliness} · M:{" "}
+                          {entry.mood}
+                        </p>
+                        <NotePreview entry={entry} />
                       </div>
                       <button
                         type="button"
                         onClick={(e) => handleDelete(e, entry.id)}
-                        className="text-red-600 dark:text-red-400 text-sm px-2 py-1 rounded hover:bg-red-500/10"
+                        className="text-red-600 dark:text-red-400 text-sm px-2 py-1 rounded hover:bg-red-500/10 shrink-0"
                         aria-label="Delete entry"
                       >
                         Delete
@@ -120,7 +178,9 @@ export default function EntriesPage() {
 
       {filtered.length === 0 && (
         <p className="text-center text-foreground/70 py-8">
-          {search.trim() ? "No entries match your search." : "No entries yet."}
+          {search.trim()
+            ? "No entries match your search."
+            : "No entries yet."}
         </p>
       )}
     </div>
